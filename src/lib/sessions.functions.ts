@@ -43,7 +43,8 @@ export const saveInterviewSession = createServerFn({ method: "POST" })
       duration_seconds: data.durationSeconds,
     };
 
-    let { data: row, error } = await context.supabase
+    const sessionsTable = context.supabase.from("interview_sessions") as any;
+    let { data: row, error } = await sessionsTable
       .from("interview_sessions")
       .insert({ ...baseRow, interview_type: data.interviewType })
       .select("id")
@@ -52,7 +53,7 @@ export const saveInterviewSession = createServerFn({ method: "POST" })
     // The `interview_type` column may not exist yet on this database (pending
     // migration). Fall back to saving without it so sessions keep working.
     if (error && (error.code === "42703" || error.message.includes("interview_type"))) {
-      const retry = await context.supabase
+      const retry = await sessionsTable
         .from("interview_sessions")
         .insert({ ...baseRow, interview_type: undefined })
         .select("id")

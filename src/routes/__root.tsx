@@ -54,7 +54,7 @@ function RootComponent() {
       <SignLanguageProvider>
         <SidebarProvider>
           <div className="flex min-h-screen w-full bg-background">
-            <AppSidebar onOpenAccessibility={() => setAccessibilityOpen(true)} />
+            <AppSidebar />
             <div className="flex flex-1 flex-col">
               <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/70 px-4 backdrop-blur">
                 <SidebarTrigger />
