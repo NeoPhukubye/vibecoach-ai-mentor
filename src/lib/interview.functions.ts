@@ -5,6 +5,8 @@ import { createLovableAiGatewayProvider } from "./ai-gateway.server";
 
 export const InterviewTypeSchema = z.enum(["mixed", "behavioral", "technical", "practical"]);
 export type InterviewType = z.infer<typeof InterviewTypeSchema>;
+export const DifficultySchema = z.enum(["beginner", "intermediate", "senior", "expert"]);
+export type Difficulty = z.infer<typeof DifficultySchema>;
 
 export const INTERVIEW_TYPES: { value: InterviewType; label: string; description: string }[] = [
   { value: "mixed", label: "Mixed", description: "One technical, one behavioral, one culture-fit question." },
@@ -13,14 +15,34 @@ export const INTERVIEW_TYPES: { value: InterviewType; label: string; description
   { value: "practical", label: "Practical assessment", description: "Hands-on, task-based exercises like a live coding round or take-home challenge." },
 ];
 
+export const DIFFICULTIES: { value: Difficulty; label: string; description: string }[] = [
+  { value: "beginner", label: "Beginner", description: "Build confidence with fundamentals." },
+  { value: "intermediate", label: "Intermediate", description: "Realistic questions for most roles." },
+  { value: "senior", label: "Senior", description: "Ownership, tradeoffs, and depth." },
+  { value: "expert", label: "Expert", description: "Ambiguous, high-impact scenarios." },
+];
+
 const InputSchema = z.object({
   jobTitle: z.string().min(1),
   jobDescription: z.string().min(1),
   interviewType: InterviewTypeSchema.default("mixed"),
+  questionCount: z.number().int().min(3).max(10).default(3),
+  difficulty: DifficultySchema.default("intermediate"),
 });
 
 const QuestionsSchema = z.object({
-  questions: z.array(z.string()).length(3),
+  questions: z.array(z.string()).min(3).max(10),
+});
+
+const AnswerScoreSchema = z.object({
+  score: z.number().int().min(0).max(100),
+  clarity: z.number().min(0).max(10),
+  fillerCount: z.number().int().min(0),
+  feedback: z.array(z.object({
+    type: z.enum(["good", "warn"]),
+    title: z.string(),
+    detail: z.string(),
+  })).min(1),
 });
 
 const PROMPT_BY_TYPE: Record<InterviewType, string> = {
@@ -41,7 +63,7 @@ export const generateInterviewQuestions = createServerFn({ method: "POST" })
     if (!key) throw new Error("Missing LOVABLE_API_KEY");
     const gateway = createLovableAiGatewayProvider(key);
 
-    const prompt = `You are an elite recruiter interviewing a candidate for the role below. ${PROMPT_BY_TYPE[data.interviewType]} Reference concrete responsibilities or requirements from the description so the questions clearly could not be reused for a different role.
+    const prompt = `You are an elite recruiter interviewing a candidate for the role below. ${PROMPT_BY_TYPE[data.interviewType]} Generate exactly ${data.questionCount} items. The difficulty is ${data.difficulty}; adjust ambiguity, depth, and expected seniority accordingly. Reference concrete responsibilities or requirements from the description so the questions clearly could not be reused for a different role.
 
 Job Title: ${data.jobTitle}
 
@@ -67,4 +89,30 @@ Return JSON matching {"questions": [q1, q2, q3]}.`;
       }
       throw error;
     }
+  });
+
+export const scoreInterviewAnswer = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({
+    jobTitle: z.string().min(1),
+    jobDescription: z.string().min(1),
+    question: z.string().min(1),
+    answer: z.string().min(1),
+    interviewType: InterviewTypeSchema.default("mixed"),
+    difficulty: DifficultySchema.default("intermediate"),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const response = await fetch("http://127.0.0.1:8000/api/score-answer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        job_title: data.jobTitle,
+        job_description: data.jobDescription,
+        question: data.question,
+        answer: data.answer,
+        interview_type: data.interviewType,
+        difficulty: data.difficulty,
+      }),
+    });
+    if (!response.ok) throw new Error("Answer scoring is temporarily unavailable.");
+    return AnswerScoreSchema.parse(await response.json());
   });

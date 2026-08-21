@@ -33,6 +33,18 @@ SYSTEM_PROMPT = (
 class JobInput(BaseModel):
     job_title: str
     job_description: str
+    interview_type: str = "mixed"
+    question_count: int = 3
+    difficulty: str = "intermediate"
+
+
+class AnswerInput(BaseModel):
+    job_title: str
+    job_description: str
+    question: str
+    answer: str
+    interview_type: str = "mixed"
+    difficulty: str = "intermediate"
 
 
 @app.get("/")
@@ -43,7 +55,10 @@ def health_check():
 @app.post("/api/generate-questions")
 def generate_questions(job_input: JobInput):
     user_message = (
-        f"Job title: {job_input.job_title}\n" f"Job description: {job_input.job_description}"
+        f"Job title: {job_input.job_title}\n"
+        f"Interview type: {job_input.interview_type}\n"
+        f"Difficulty: {job_input.difficulty}\n"
+        f"Job description: {job_input.job_description}"
     )
 
     try:
@@ -64,3 +79,37 @@ def generate_questions(job_input: JobInput):
             status_code=500,
             detail=f"Failed to generate interview questions: {exc}",
         ) from exc
+
+
+@app.post("/api/score-answer")
+def score_answer(answer_input: AnswerInput):
+    system_instruction = (
+        "You are a strict but constructive interview coach. Score the candidate's answer "
+        "against the job and question. Return only valid JSON with this exact shape: "
+        '{"score": 0, "clarity": 0, "fillerCount": 0, "feedback": '
+        '[{"type":"good","title":"...","detail":"..."}]}. '
+        "Score 0-100, clarity 0-10, detect filler words such as um, uh, like, you know. "
+        "Give 2-4 specific strengths or improvements. For a practical assessment, judge "
+        "the proposed approach, correctness, tradeoffs, and completeness. Do not invent "
+        "details that are not in the answer."
+    )
+    prompt = (
+        f"Job: {answer_input.job_title}\n"
+        f"Interview type: {answer_input.interview_type}\n"
+        f"Difficulty: {answer_input.difficulty}\n"
+        f"Job description: {answer_input.job_description}\n\n"
+        f"Question/task: {answer_input.question}\n\n"
+        f"Candidate answer/submission: {answer_input.answer}"
+    )
+    try:
+        response = client.models.generate_content(
+            model="gemini-2.5-flash",
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_instruction,
+                response_mime_type="application/json",
+            ),
+        )
+        return json.loads(response.text)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail="Failed to score answer") from exc

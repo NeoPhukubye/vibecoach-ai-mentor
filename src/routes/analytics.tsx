@@ -153,9 +153,9 @@ function Analytics() {
               {new Date(selected.created_at).toLocaleString()} · {Math.round(selected.duration_seconds / 60)}m
             </p>
           </div>
-          <Button size="lg" className="gradient-accent text-accent-foreground shadow-accent-glow transition-all hover:scale-[1.02] hover:brightness-110">
+          <Button onClick={() => window.print()} size="lg" className="print:hidden gradient-accent text-accent-foreground shadow-accent-glow transition-all hover:scale-[1.02] hover:brightness-110">
             <Mail className="mr-2 h-4 w-4" />
-            Export Detailed PDF via Email
+            Export / print PDF
           </Button>
         </div>
 

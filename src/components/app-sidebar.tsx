@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Video, BarChart3, Sparkles, LogOut, LogIn } from "lucide-react";
+import { LayoutDashboard, Video, BarChart3, Sparkles, LogOut, LogIn, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,6 +21,7 @@ const items = [
   { title: "Setup Dashboard", url: "/", icon: LayoutDashboard },
   { title: "Interview Room", url: "/interview", icon: Video },
   { title: "Performance Analytics", url: "/analytics", icon: BarChart3 },
+  { title: "Profile & Privacy", url: "/settings", icon: Settings },
 ];
 
 export function AppSidebar() {

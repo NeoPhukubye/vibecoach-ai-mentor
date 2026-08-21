@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { listMyInterviewSessions } from "@/lib/sessions.functions";
 import { Rocket, Briefcase, FileText, Sparkles, Target, Timer, Layers, Users, Code2, ClipboardCheck } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { INTERVIEW_TYPES, type InterviewType } from "@/lib/interview.functions";
+import { INTERVIEW_TYPES, DIFFICULTIES, type InterviewType, type Difficulty } from "@/lib/interview.functions";
 
 const TYPE_ICONS: Record<InterviewType, typeof Layers> = {
   mixed: Layers,
@@ -31,7 +32,10 @@ function SetupDashboard() {
   const [jobTitle, setJobTitle] = useState("");
   const [jobDescription, setJobDescription] = useState("");
   const [interviewType, setInterviewType] = useState<InterviewType>("mixed");
+  const [questionCount, setQuestionCount] = useState(3);
+  const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
   const [user, setUser] = useState<User | null>(null);
+  const [lastSession, setLastSession] = useState<{ overall_score: number; job_title: string; duration_seconds: number; questions: unknown } | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
@@ -40,6 +44,13 @@ function SetupDashboard() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    listMyInterviewSessions()
+      .then(({ sessions }) => setLastSession((sessions[0] as typeof lastSession) ?? null))
+      .catch(() => setLastSession(null));
+  }, [user]);
 
   const firstName =
     (user?.user_metadata?.full_name as string | undefined)?.split(" ")[0] ??
@@ -144,7 +155,7 @@ function SetupDashboard() {
                   onClick={() => {
                     sessionStorage.setItem(
                       "vibecoach:job",
-                      JSON.stringify({ jobTitle, jobDescription, interviewType })
+                    JSON.stringify({ jobTitle, jobDescription, interviewType, questionCount, difficulty })
                     );
                     navigate({ to: "/interview" });
                   }}
@@ -153,6 +164,34 @@ function SetupDashboard() {
                   <Rocket className="mr-2 h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                   Launch AI Interview
                 </Button>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Session length</label>
+                  <select
+                    value={questionCount}
+                    onChange={(e) => setQuestionCount(Number(e.target.value))}
+                    className="h-11 w-full rounded-md border border-border/60 bg-background/60 px-3 text-sm"
+                  >
+                    <option value={3}>Quick · 3 questions</option>
+                    <option value={5}>Standard · 5 questions</option>
+                    <option value={8}>Deep practice · 8 questions</option>
+                    <option value={10}>Intensive · 10 questions</option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Difficulty</label>
+                  <select
+                    value={difficulty}
+                    onChange={(e) => setDifficulty(e.target.value as Difficulty)}
+                    className="h-11 w-full rounded-md border border-border/60 bg-background/60 px-3 text-sm"
+                  >
+                    {DIFFICULTIES.map((item) => (
+                      <option key={item.value} value={item.value}>{item.label}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
           </Card>
@@ -166,11 +205,11 @@ function SetupDashboard() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">Last score</p>
-                  <p className="text-xs text-muted-foreground">Product Designer role</p>
+                   <p className="text-xs text-muted-foreground">{lastSession?.job_title ?? "Complete a session to see your score"}</p>
                 </div>
               </div>
               <p className="mt-4 font-display text-4xl font-bold">
-                82<span className="text-lg text-muted-foreground">/100</span>
+                 {lastSession?.overall_score ?? "—"}<span className="text-lg text-muted-foreground">/{lastSession ? "100" : "—"}</span>
               </p>
             </Card>
 
@@ -181,7 +220,9 @@ function SetupDashboard() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">Session length</p>
-                  <p className="text-xs text-muted-foreground">3 questions · ~12 min</p>
+                   <p className="text-xs text-muted-foreground">
+                     {lastSession ? `${Array.isArray(lastSession.questions) ? lastSession.questions.length : 3} questions · ${Math.max(1, Math.round(lastSession.duration_seconds / 60))} min` : "Your next session will appear here"}
+                   </p>
                 </div>
               </div>
               <div className="mt-4 flex gap-1">

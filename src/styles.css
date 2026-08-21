@@ -2,6 +2,13 @@
 @source "../src";
 @import "tw-animate-css";
 
+@media print {
+  .print\:hidden { display: none !important; }
+  aside, header { display: none !important; }
+  main { margin: 0 !important; }
+  body, html { background: white !important; color: black !important; }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
