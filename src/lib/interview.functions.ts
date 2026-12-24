@@ -1,7 +1,11 @@
-import { createServerFn } from "@tanstack/react-start";
-import { generateText, Output, NoObjectGeneratedError } from "ai";
 import { z } from "zod";
-import { createLovableAiGatewayProvider } from "./ai-gateway.server";
+import { supabase } from "@/integrations/supabase/client";
+
+// In development, Vite forwards /api to the Python server on port 8000.
+const API_URL = (
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? "" : "https://vibecoach-ai-mentor-api.onrender.com")
+).replace(/\/$/, "");
 
 export const InterviewTypeSchema = z.enum(["mixed", "behavioral", "technical", "practical"]);
 export type InterviewType = z.infer<typeof InterviewTypeSchema>;
@@ -45,74 +49,53 @@ const AnswerScoreSchema = z.object({
   })).min(1),
 });
 
-const PROMPT_BY_TYPE: Record<InterviewType, string> = {
-  mixed:
-    "Generate EXACTLY 3 highly targeted interview questions tailored to this specific job — one technical/role-specific, one situational/behavioral, one cultural-fit/motivation.",
-  behavioral:
-    "Generate EXACTLY 3 behavioral interview questions tailored to this specific job. Each should ask the candidate to describe a real past situation (use a STAR-style prompt: situation, task, action, result) that reveals how they'd handle the core responsibilities of this role.",
-  technical:
-    "Generate EXACTLY 3 technical interview questions tailored to this specific job. Focus on the concrete tools, languages, systems, or domain knowledge listed in the description — include at least one problem-solving or debugging scenario and, if relevant to the role, a coding or system-design question. Be specific enough that a candidate could answer out loud or on a whiteboard.",
-  practical:
-    "Generate EXACTLY 3 practical, hands-on assessment tasks tailored to this specific job — the kind of live exercise or take-home assignment a candidate for this role would actually be asked to complete (e.g. 'build a small feature that...', 'given this dataset/scenario, walk through how you would...', 'debug this described issue step by step'). Each item should read as a short, self-contained task brief with enough context to attempt it, not just a question.",
-};
-
-export const generateInterviewQuestions = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => InputSchema.parse(data))
-  .handler(async ({ data }) => {
-    const key = process.env.LOVABLE_API_KEY;
-    if (!key) throw new Error("Missing LOVABLE_API_KEY");
-    const gateway = createLovableAiGatewayProvider(key);
-
-    const prompt = `You are an elite recruiter interviewing a candidate for the role below. ${PROMPT_BY_TYPE[data.interviewType]} Generate exactly ${data.questionCount} items. The difficulty is ${data.difficulty}; adjust ambiguity, depth, and expected seniority accordingly. Reference concrete responsibilities or requirements from the description so the questions clearly could not be reused for a different role.
-
-Job Title: ${data.jobTitle}
-
-Job Description:
-${data.jobDescription}
-
-Return JSON matching {"questions": [q1, q2, q3]}.`;
-
-    try {
-      const { output } = await generateText({
-        model: gateway("google/gemini-3-flash-preview"),
-        output: Output.object({ schema: QuestionsSchema }),
-        prompt,
-      });
-      return output;
-    } catch (error) {
-      if (NoObjectGeneratedError.isInstance(error)) {
-        const text = (error as { text?: string }).text ?? "{}";
-        try {
-          const parsed = QuestionsSchema.safeParse(JSON.parse(text));
-          if (parsed.success) return parsed.data;
-        } catch {}
-      }
-      throw error;
-    }
+async function callApi(path: string, body: unknown): Promise<unknown> {
+  const { data } = await supabase.auth.getSession();
+  if (!data.session) throw new Error("Sign in to run a practice interview.");
+  const response = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${data.session.access_token}`,
+    },
+    body: JSON.stringify(body),
   });
+  if (!response.ok) throw new Error(`The interview service returned ${response.status}.`);
+  return response.json();
+}
 
-export const scoreInterviewAnswer = createServerFn({ method: "POST" })
-  .inputValidator((data: unknown) => z.object({
-    jobTitle: z.string().min(1),
-    jobDescription: z.string().min(1),
-    question: z.string().min(1),
-    answer: z.string().min(1),
-    interviewType: InterviewTypeSchema.default("mixed"),
-    difficulty: DifficultySchema.default("intermediate"),
-  }).parse(data))
-  .handler(async ({ data }) => {
-    const response = await fetch("http://127.0.0.1:8000/api/score-answer", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        job_title: data.jobTitle,
-        job_description: data.jobDescription,
-        question: data.question,
-        answer: data.answer,
-        interview_type: data.interviewType,
-        difficulty: data.difficulty,
-      }),
-    });
-    if (!response.ok) throw new Error("Answer scoring is temporarily unavailable.");
-    return AnswerScoreSchema.parse(await response.json());
-  });
+export async function generateInterviewQuestions({ data }: { data: z.input<typeof InputSchema> }) {
+  const input = InputSchema.parse(data);
+  return QuestionsSchema.parse(
+    await callApi("/api/generate-questions", {
+      job_title: input.jobTitle,
+      job_description: input.jobDescription,
+      interview_type: input.interviewType,
+      question_count: input.questionCount,
+      difficulty: input.difficulty,
+    }),
+  );
+}
+
+const AnswerSchema = z.object({
+  jobTitle: z.string().min(1),
+  jobDescription: z.string().min(1),
+  question: z.string().min(1),
+  answer: z.string().min(1),
+  interviewType: InterviewTypeSchema.default("mixed"),
+  difficulty: DifficultySchema.default("intermediate"),
+});
+
+export async function scoreInterviewAnswer({ data }: { data: z.input<typeof AnswerSchema> }) {
+  const input = AnswerSchema.parse(data);
+  return AnswerScoreSchema.parse(
+    await callApi("/api/score-answer", {
+      job_title: input.jobTitle,
+      job_description: input.jobDescription,
+      question: input.question,
+      answer: input.answer,
+      interview_type: input.interviewType,
+      difficulty: input.difficulty,
+    }),
+  );
+}
