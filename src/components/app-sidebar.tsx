@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { LayoutDashboard, Video, BarChart3, Sparkles, LogOut, LogIn, Settings } from "lucide-react";
+import { LayoutDashboard, Video, BarChart3, Sparkles, LogOut, LogIn, Settings, Accessibility } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +14,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarFooter,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 
@@ -24,7 +25,8 @@ const items = [
   { title: "Profile & Privacy", url: "/settings", icon: Settings },
 ];
 
-export function AppSidebar() {
+export function AppSidebar({ onOpenAccessibility }: { onOpenAccessibility: () => void }) {
+  const { setOpenMobile } = useSidebar();
   const currentPath = useRouterState({ select: (r) => r.location.pathname });
   const isActive = (path: string) => currentPath === path;
   const navigate = useNavigate();
@@ -80,6 +82,19 @@ export function AppSidebar() {
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip="Accessibility"
+                  className="gap-3"
+                  onClick={() => {
+                    setOpenMobile(false);
+                    onOpenAccessibility();
+                  }}
+                >
+                  <Accessibility className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Accessibility</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
