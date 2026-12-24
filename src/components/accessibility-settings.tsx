@@ -1,5 +1,5 @@
 import { useSignLanguage, SIGN_LANGUAGES } from "@/lib/sign-language-context";
-import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Hand, Eye, MonitorSpeaker, Settings2, X } from "lucide-react";
+import { Hand, Eye, MonitorSpeaker, Settings2 } from "lucide-react";
 
 interface AccessibilitySettingsProps {
   open: boolean;
@@ -20,11 +20,9 @@ interface AccessibilitySettingsProps {
 export function AccessibilitySettings({ open, onClose }: AccessibilitySettingsProps) {
   const { settings, updateSettings, toggleEnabled } = useSignLanguage();
 
-  if (!open) return null;
-
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <Card className="w-full max-w-lg mx-4 p-0 overflow-hidden border-border/60 bg-card shadow-2xl">
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="block max-h-[90dvh] max-w-lg overflow-y-auto border-border/60 bg-card p-0">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border/60 px-6 py-4">
           <div className="flex items-center gap-3">
@@ -32,17 +30,10 @@ export function AccessibilitySettings({ open, onClose }: AccessibilitySettingsPr
               <Hand className="h-5 w-5 text-primary" />
             </div>
             <div>
-              <h2 className="text-lg font-semibold">Sign Language Settings</h2>
-              <p className="text-xs text-muted-foreground">Deaf-friendly accessibility options</p>
+              <DialogTitle className="text-lg font-semibold">Sign Language Settings</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground">Deaf-friendly accessibility options</DialogDescription>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="grid h-8 w-8 place-items-center rounded-lg hover:bg-muted"
-            aria-label="Close settings"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
 
         {/* Content */}
@@ -131,11 +122,12 @@ export function AccessibilitySettings({ open, onClose }: AccessibilitySettingsPr
               {(["bottom-left", "bottom-right", "top-left", "top-right"] as const).map((pos) => (
                 <button
                   key={pos}
+                  aria-pressed={settings.avatarPosition === pos}
                   onClick={() => updateSettings({ avatarPosition: pos })}
 
                   className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
                     settings.avatarPosition === pos
-                      ? "border-primary bg-primary/10 text-primary"
+                      ? "border-primary bg-primary/10 text-foreground"
                       : "border-border hover:bg-muted disabled:opacity-50"
                   }`}
                 >
@@ -152,11 +144,12 @@ export function AccessibilitySettings({ open, onClose }: AccessibilitySettingsPr
               {(["sm", "md", "lg"] as const).map((s) => (
                 <button
                   key={s}
+                  aria-pressed={settings.avatarSize === s}
                   onClick={() => updateSettings({ avatarSize: s })}
 
                   className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
                     settings.avatarSize === s
-                      ? "border-primary bg-primary/10 text-primary"
+                      ? "border-primary bg-primary/10 text-foreground"
                       : "border-border hover:bg-muted disabled:opacity-50"
                   }`}
                 >
@@ -169,9 +162,9 @@ export function AccessibilitySettings({ open, onClose }: AccessibilitySettingsPr
 
         {/* Footer */}
         <div className="border-t border-border/60 px-6 py-4 flex justify-end">
-          <Button onClick={onClose} size="sm">Done</Button>
+          <Button onClick={onClose} size="sm" variant="outline">Done</Button>
         </div>
-      </Card>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
