@@ -74,7 +74,7 @@ export function AccessibilitySettings({ open, onClose }: AccessibilitySettingsPr
               onValueChange={(val) => updateSettings({ signLanguage: val as any })}
 
             >
-              <SelectTrigger>
+              <SelectTrigger aria-label="Sign language">
                 <SelectValue placeholder="Select sign language" />
               </SelectTrigger>
               <SelectContent>
