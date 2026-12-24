@@ -168,8 +168,9 @@ function SetupDashboard() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Session length</label>
+                  <label htmlFor="session-length" className="text-sm font-medium">Session length</label>
                   <select
+                    id="session-length"
                     value={questionCount}
                     onChange={(e) => setQuestionCount(Number(e.target.value))}
                     className="h-11 w-full rounded-md border border-border/60 bg-background/60 px-3 text-sm"
@@ -181,8 +182,9 @@ function SetupDashboard() {
                   </select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Difficulty</label>
+                  <label htmlFor="difficulty" className="text-sm font-medium">Difficulty</label>
                   <select
+                    id="difficulty"
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value as Difficulty)}
                     className="h-11 w-full rounded-md border border-border/60 bg-background/60 px-3 text-sm"
