@@ -1,0 +1,21 @@
+# Render Blueprint for the API. The website is deployed to GitHub Pages.
+services:
+  - type: web
+    name: vibecoach-ai-mentor-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      # Render asks for this when the Blueprint is created.
+      - key: GEMINI_API_KEY
+        sync: false
+      # Public values, also shipped in the website.
+      - key: SUPABASE_URL
+        value: https://vpuhqiasooyndywumqud.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZwdWhxaWFzb295bmR5d3VtcXVkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODM5MjgxODAsImV4cCI6MjA5OTUwNDE4MH0.N_aDj6bEQuooz0vBrI9UZgDbRUzAYw1RR_MxR7fX0b4

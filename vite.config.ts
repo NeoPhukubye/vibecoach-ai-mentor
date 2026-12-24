@@ -14,6 +14,7 @@ const baseConfig = defineConfig({
       port: 5000,
       strictPort: true,
       allowedHosts: true,
+      proxy: { "/api": "http://127.0.0.1:8000" },
     },
   },
 });
