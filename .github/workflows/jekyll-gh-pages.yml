@@ -31,7 +31,10 @@ jobs:
         run: npm ci
 
       - name: Build
-        run: npm run build
+        run: npm run build:pages
+        env:
+          # Set this repository variable if Render gives the API another address.
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
 
       - name: Copy index.html to 404.html for SPA routing
         run: cp dist/index.html dist/404.html
