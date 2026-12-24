@@ -10,11 +10,11 @@ from pydantic import BaseModel
 app = FastAPI(title="AI Interview Simulator API")
 
 # Allow the frontend (which may be hosted on a different domain, e.g. Lovable)
-# to call this API from the browser.
+# to call this API from the browser, but never with cookies or logins.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
