@@ -75,3 +75,20 @@ Lovable Cloud (Supabase) is provisioned automatically; the AI Gateway key is alr
 ```bash
 bun run build
 ```
+
+## Deployment
+
+The website runs on GitHub Pages and the API in `backend/` runs on Render. Accounts and
+interview history stay in Supabase, where row level security limits users to their own rows.
+
+1. **API:** in Render, choose **New > Blueprint**, pick this repository and enter `GEMINI_API_KEY`
+   when asked. The settings are in `render.yaml`.
+2. **Website:** pushes to `main` deploy it through GitHub Actions. If Render gives the API an address
+   other than `https://vibecoach-ai-mentor-api.onrender.com`, set a repository variable named
+   `VITE_API_URL` to it and run the workflow again.
+3. **Supabase:** under **Authentication > URL Configuration**, allow
+   `https://neophukubye.github.io/vibecoach-ai-mentor/**` as a redirect URL, so that confirmation and
+   password reset links return to the site.
+
+To run the API locally, set `GEMINI_API_KEY`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, then run
+`uvicorn main:app --port 8000` in `backend/`. The dev server forwards `/api` to it.
