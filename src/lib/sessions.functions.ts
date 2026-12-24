@@ -1,6 +1,5 @@
-import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabase } from "@/integrations/supabase/client";
 import { InterviewTypeSchema } from "@/lib/interview.functions";
 import { DifficultySchema } from "@/lib/interview.functions";
 
@@ -25,53 +24,53 @@ const SaveSchema = z.object({
   durationSeconds: z.number().int().min(0),
 });
 
-export const saveInterviewSession = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => SaveSchema.parse(data))
-  .handler(async ({ data, context }) => {
-    const baseRow = {
-      user_id: context.userId,
-      job_title: data.jobTitle,
-      job_description: data.jobDescription,
-      interview_type: data.interviewType,
-      questions: data.questions,
-      overall_score: data.overallScore,
-      clarity_rating: data.clarityRating,
-      filler_count: data.fillerCount,
-      filler_breakdown: data.fillerBreakdown,
-      feedback: data.feedback,
-      duration_seconds: data.durationSeconds,
-    };
+// Row level security limits every query below to the signed-in user's own rows.
+export async function saveInterviewSession({ data: input }: { data: z.input<typeof SaveSchema> }) {
+  const data = SaveSchema.parse(input);
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Sign in to save your interview.");
 
-    const sessionsTable = () => context.supabase.from("interview_sessions") as any;
-    let { data: row, error } = await sessionsTable()
-      .insert({ ...baseRow, interview_type: data.interviewType })
+  const baseRow = {
+    user_id: auth.user.id,
+    job_title: data.jobTitle,
+    job_description: data.jobDescription,
+    interview_type: data.interviewType,
+    questions: data.questions,
+    overall_score: data.overallScore,
+    clarity_rating: data.clarityRating,
+    filler_count: data.fillerCount,
+    filler_breakdown: data.fillerBreakdown,
+    feedback: data.feedback,
+    duration_seconds: data.durationSeconds,
+  };
+
+  const sessionsTable = () => supabase.from("interview_sessions") as any;
+  let { data: row, error } = await sessionsTable()
+    .insert({ ...baseRow, interview_type: data.interviewType })
+    .select("id")
+    .single();
+
+  // The `interview_type` column may not exist yet on this database (pending
+  // migration). Fall back to saving without it so sessions keep working.
+  if (error && (error.code === "42703" || error.message.includes("interview_type"))) {
+    const retry = await sessionsTable()
+      .insert({ ...baseRow, interview_type: undefined })
       .select("id")
       .single();
+    row = retry.data;
+    error = retry.error;
+  }
 
-    // The `interview_type` column may not exist yet on this database (pending
-    // migration). Fall back to saving without it so sessions keep working.
-    if (error && (error.code === "42703" || error.message.includes("interview_type"))) {
-      const retry = await sessionsTable()
-        .insert({ ...baseRow, interview_type: undefined })
-        .select("id")
-        .single();
-      row = retry.data;
-      error = retry.error;
-    }
+  if (error) throw new Error(error.message);
+  return { id: row!.id as string };
+}
 
-    if (error) throw new Error(error.message);
-    return { id: row!.id as string };
-  });
-
-export const listMyInterviewSessions = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
-      .from("interview_sessions")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(50);
-    if (error) throw new Error(error.message);
-    return { sessions: data ?? [] };
-  });
+export async function listMyInterviewSessions() {
+  const { data, error } = await supabase
+    .from("interview_sessions")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error(error.message);
+  return { sessions: data ?? [] };
+}
